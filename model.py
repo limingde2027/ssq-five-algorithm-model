@@ -13,7 +13,11 @@ ALGORITHMS = {
 }
 
 def load_data(path_or_buffer):
-    df = pd.read_csv(path_or_buffer, dtype={'issue': str})
+    if isinstance(path_or_buffer, pd.DataFrame):
+        df = path_or_buffer.copy()
+        df['issue'] = df['issue'].astype(str)
+    else:
+        df = pd.read_csv(path_or_buffer, dtype={'issue': str})
     required = ['issue', 'draw_date', *RED_COLS, 'blue']
     missing = [c for c in required if c not in df.columns]
     if missing:
