@@ -72,8 +72,8 @@ def predict_five(history):
     result = {}
     for name in ALGORITHMS:
         result[name] = {
-            'red': [int(x) for x in select(red_scores[name], 12)],
-            'blue': [int(x) for x in select(blue_scores[name], 4)],
+            'red': [int(x) for x in select(red_scores[name], 1)],
+            'blue': [int(x) for x in select(blue_scores[name], 6)],
             'red_scores': red_scores[name],
             'blue_scores': blue_scores[name],
         }
@@ -90,8 +90,8 @@ def run_backtest(df):
         actual_red = set(reds[i].tolist())
         actual_blue = int(blues[i, 0])
         for name in ALGORITHMS:
-            rp = select(rs[name], 12)
-            bp = select(bs[name], 4)
+            rp = select(rs[name], 1)
+            bp = select(bs[name], 6)
             records.append((i, str(df.issue.iloc[i]), str(df.draw_date.iloc[i].date()), name, '红球', len(set(rp.tolist()) & actual_red)))
             records.append((i, str(df.issue.iloc[i]), str(df.draw_date.iloc[i].date()), name, '蓝球', int(actual_blue in bp)))
     pred = pd.DataFrame(records, columns=['index','issue','date','algorithm','type','hits'])
@@ -112,7 +112,7 @@ def run_backtest(df):
                              '平均命中':float(x.mean()) if len(x) else 0.0,
                              '至少命中1个比例':float((x>=1).mean()) if len(x) and typ=='红球' else (float(x.mean()) if len(x) else 0.0),
                              '命中3个及以上比例':float((x>=3).mean()) if len(x) and typ=='红球' else np.nan,
-                             '随机理论均值/率':(12*6/33 if typ=='红球' else 4/16)})
+                             '随机理论均值/率':(1*6/33 if typ=='红球' else 6/16)})
     return pred, pd.DataFrame(rows)
 
 def create_outputs(df, out_dir):
