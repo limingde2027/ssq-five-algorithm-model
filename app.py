@@ -7,12 +7,13 @@ from model import load_data, predict_five, run_backtest, ALGORITHMS, RED_COLS
 
 ROOT=Path(__file__).parent
 DATA=ROOT/'data'/'ssq-history.csv'
+STATUS=ROOT/'data'/'sync-status.json'
 st.set_page_config(page_title='双色球五算法独立模型 V2.0',page_icon='🎯',layout='wide')
 st.title('🎯 双色球五算法独立模型 V2.0')
 st.caption('红球每组12码 · 蓝球每组4码 · 五种算法独立预测 · 独立滚动回测')
 
 @st.cache_data(show_spinner=False)
-def read_default():
+def read_default(file_mtime):
     if not DATA.exists():
         raise FileNotFoundError('尚未上传 data/ssq-history.csv。请先上传标准历史CSV。')
     return load_data(DATA)
@@ -29,7 +30,7 @@ with st.sidebar:
             st.stop()
     else:
         try:
-            df=read_default()
+            df=read_default(DATA.stat().st_mtime)
         except Exception as e:
             st.error(str(e))
             st.info('数据字段：issue, draw_date, red_01..red_06, blue')
@@ -37,6 +38,20 @@ with st.sidebar:
     st.metric('历史期数',f'{len(df):,}')
     st.metric('最新期号',str(df.iloc[-1].issue))
     st.caption(str(df.iloc[-1].draw_date.date()))
+    if STATUS.exists():
+        try:
+            sync=json.loads(STATUS.read_text(encoding='utf-8'))
+            st.divider()
+            st.subheader('自动开奖数据库')
+            st.success('双来源核对正常' if sync.get('status')=='ok' else '数据同步待检查')
+            st.caption(f"主来源：{sync.get('primary_source','上海福彩')}")
+            st.caption(f"辅助来源：{sync.get('secondary_source','新浪彩票')}")
+            st.caption(f"最近检查：{sync.get('checked_at_utc','尚无记录')}")
+            st.caption(f"最近新增：{sync.get('new_records_added',0)} 期")
+        except Exception:
+            st.warning('同步状态文件暂时无法读取')
+    else:
+        st.info('自动更新任务首次运行后，将显示双来源核对状态。')
 
 preds=predict_five(df)
 t1,t2,t3,t4=st.tabs(['🎯 五组最新预测','📊 独立回测','🔎 覆盖与交集','📁 历史数据'])
