@@ -1,10 +1,10 @@
 {
-  "checked_at_utc": "2026-12-22T12:26:25.282076+00:00",
+  "checked_at_utc": "2026-12-22T14:29:11.012256+00:00",
   "primary_source": "上海福彩",
   "secondary_source": "新浪彩票",
   "primary_latest_issue": "2026146",
-  "secondary_latest_issue": "2026146",
-  "common_verified_issues": 20,
+  "secondary_latest_issue": "2026147",
+  "common_verified_issues": 19,
   "new_records_added": 0,
   "total_records": 3543,
   "status": "ok",
