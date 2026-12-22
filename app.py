@@ -1,5 +1,6 @@
 from pathlib import Path
 import json
+import sqlite3
 import pandas as pd
 import streamlit as st
 import plotly.express as px
@@ -7,16 +8,26 @@ from model import load_data, predict_five, run_backtest, ALGORITHMS, RED_COLS
 
 ROOT=Path(__file__).parent
 DATA=ROOT/'data'/'ssq-history.csv'
+DB=ROOT/'data'/'ssq-history.sqlite'
 STATUS=ROOT/'data'/'sync-status.json'
 st.set_page_config(page_title='双色球五算法独立模型 V2.0',page_icon='🎯',layout='wide')
 st.title('🎯 双色球五算法独立模型 V2.0')
 st.caption('红球每组12码 · 蓝球每组4码 · 五种算法独立预测 · 独立滚动回测')
 
 @st.cache_data(show_spinner=False)
-def read_default(file_mtime):
-    if not DATA.exists():
-        raise FileNotFoundError('尚未上传 data/ssq-history.csv。请先上传标准历史CSV。')
-    return load_data(DATA)
+def read_default(csv_mtime, db_mtime):
+    # SQLite is the primary runtime database; CSV is retained as a recovery fallback.
+    if DB.exists():
+        with sqlite3.connect(DB) as con:
+            raw = pd.read_sql_query(
+                "SELECT issue, draw_date, red_01, red_02, red_03, red_04, red_05, red_06, blue FROM draws WHERE verified=1 ORDER BY draw_date, issue",
+                con
+            )
+        if not raw.empty:
+            return load_data(raw)
+    if DATA.exists():
+        return load_data(DATA)
+    raise FileNotFoundError('未找到 data/ssq-history.sqlite 或 data/ssq-history.csv。')
 
 with st.sidebar:
     st.header('历史数据')
@@ -30,7 +41,7 @@ with st.sidebar:
             st.stop()
     else:
         try:
-            df=read_default(DATA.stat().st_mtime)
+            df=read_default(DATA.stat().st_mtime if DATA.exists() else 0, DB.stat().st_mtime if DB.exists() else 0)
         except Exception as e:
             st.error(str(e))
             st.info('数据字段：issue, draw_date, red_01..red_06, blue')
@@ -42,12 +53,13 @@ with st.sidebar:
         try:
             sync=json.loads(STATUS.read_text(encoding='utf-8'))
             st.divider()
-            st.subheader('自动开奖数据库')
+            st.subheader('自动开奖数据库（SQLite优先）')
             st.success('双来源核对正常' if sync.get('status')=='ok' else '数据同步待检查')
             st.caption(f"主来源：{sync.get('primary_source','上海福彩')}")
             st.caption(f"辅助来源：{sync.get('secondary_source','新浪彩票')}")
             st.caption(f"最近检查：{sync.get('checked_at_utc','尚无记录')}")
             st.caption(f"最近新增：{sync.get('new_records_added',0)} 期")
+            st.caption(f"运行读取：{'SQLite正式数据库' if DB.exists() else 'CSV备用数据'}")
         except Exception:
             st.warning('同步状态文件暂时无法读取')
     else:
