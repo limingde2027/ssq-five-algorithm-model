@@ -12,7 +12,7 @@ DB=ROOT/'data'/'ssq-history.sqlite'
 STATUS=ROOT/'data'/'sync-status.json'
 st.set_page_config(page_title='双色球五算法独立模型 V2.0',page_icon='🎯',layout='wide')
 st.title('🎯 双色球五算法独立模型 V2.0')
-st.caption('红球每组12码 · 蓝球每组4码 · 五种算法独立预测 · 独立滚动回测')
+st.caption('红球每组1码 · 蓝球每组6码 · 五种算法独立预测 · 独立滚动回测')
 
 @st.cache_data(show_spinner=False)
 def read_default(csv_mtime, db_mtime):
@@ -75,10 +75,10 @@ with t1:
         with st.expander(f'{name}｜{desc}',expanded=True):
             a,b=st.columns(2)
             with a:
-                st.markdown('**🔴 红球12码**')
+                st.markdown('**🔴 红球推荐1码**')
                 st.markdown('　'.join(f'`{x:02d}`' for x in p['red']))
             with b:
-                st.markdown('**🔵 蓝球4码**')
+                st.markdown('**🔵 蓝球推荐6码**')
                 st.markdown('　'.join(f'`{x:02d}`' for x in p['blue']))
     export={'based_on_issue':str(df.iloc[-1].issue),'algorithms':{k:{'red':v['red'],'blue':v['blue']} for k,v in preds.items()}}
     st.download_button('下载五组预测结果JSON',json.dumps(export,ensure_ascii=False,indent=2),file_name='ssq-five-groups-latest.json')
@@ -93,7 +93,7 @@ with t2:
     sub=metrics[(metrics['窗口']==win)&(metrics['类别']==typ)].sort_values('平均命中',ascending=False)
     st.dataframe(sub[['算法','测试期数','平均命中','至少命中1个比例','命中3个及以上比例','随机理论均值/率']],hide_index=True,use_container_width=True)
     fig=px.bar(sub,x='算法',y='平均命中',title=f'{win} · {typ}五算法对比')
-    fig.add_hline(y=12*6/33 if typ=='红球' else .25,line_dash='dash',annotation_text='随机理论基准')
+    fig.add_hline(y=6/33 if typ=='红球' else 6/16,line_dash='dash',annotation_text='随机理论基准')
     st.plotly_chart(fig,use_container_width=True)
     st.caption('回测成绩是历史样本表现；比较多个算法会产生选择偏差，不能仅凭某个窗口领先就认定存在稳定优势。')
     st.download_button('下载本次滚动回测明细CSV',back.to_csv(index=False).encode('utf-8-sig'),file_name='ssq-rolling-backtest.csv')
