@@ -4,6 +4,10 @@ import numpy as np
 import pandas as pd
 
 RED_COLS = [f'red_{i:02d}' for i in range(1, 7)]
+MODEL_VERSION = 'SSQ-FIVE-ALGORITHM-V2.1'
+RED_PICK_COUNT = 6
+BLUE_PICK_COUNT = 1
+PORTFOLIO_NAME = '五组合并（去重）'
 ALGORITHMS = {
     'G1_近30期频率': '只看最近30期出现频率',
     'G2_近100期频率': '只看最近100期出现频率',
@@ -72,29 +76,37 @@ def predict_five(history):
     result = {}
     for name in ALGORITHMS:
         result[name] = {
-            'red': [int(x) for x in select(red_scores[name], 1)],
-            'blue': [int(x) for x in select(blue_scores[name], 6)],
+            'red': [int(x) for x in select(red_scores[name], RED_PICK_COUNT)],
+            'blue': [int(x) for x in select(blue_scores[name], BLUE_PICK_COUNT)],
             'red_scores': red_scores[name],
             'blue_scores': blue_scores[name],
         }
     return result
 
+def coverage_counts(preds, kind):
+    """Counts distinct groups containing each candidate, not ticket odds."""
+    counts = {}
+    for group in preds.values():
+        for number in set(group[kind]):
+            counts[number] = counts.get(number, 0) + 1
+    return dict(sorted(counts.items()))
+
 def run_backtest(df):
     reds = df[RED_COLS].to_numpy(dtype=int)
-    blues = df[['blue']].to_numpy(dtype=int)
+    blues = df['blue'].to_numpy(dtype=int)
     records = []
     for i in range(300, len(df)):
-        hist = df.iloc[:i]
-        rs = score_all(hist, True)
-        bs = score_all(hist, False)
+        groups = predict_five(df.iloc[:i])
         actual_red = set(reds[i].tolist())
-        actual_blue = int(blues[i, 0])
-        for name in ALGORITHMS:
-            rp = select(rs[name], 1)
-            bp = select(bs[name], 6)
-            records.append((i, str(df.issue.iloc[i]), str(df.draw_date.iloc[i].date()), name, '红球', len(set(rp.tolist()) & actual_red)))
-            records.append((i, str(df.issue.iloc[i]), str(df.draw_date.iloc[i].date()), name, '蓝球', int(actual_blue in bp)))
-    pred = pd.DataFrame(records, columns=['index','issue','date','algorithm','type','hits'])
+        actual_blue = int(blues[i])
+        issue, date = str(df.issue.iloc[i]), str(df.draw_date.iloc[i].date())
+        def append(name, red, blue):
+            records.append((i, issue, date, name, '红球', len(set(red)&actual_red), len(red), len(red)*6/33))
+            records.append((i, issue, date, name, '蓝球', int(actual_blue in blue), len(blue), len(blue)/16))
+        for name, picks in groups.items():
+            append(name, picks['red'], picks['blue'])
+        append(PORTFOLIO_NAME, set(coverage_counts(groups,'red')), set(coverage_counts(groups,'blue')))
+    pred = pd.DataFrame(records, columns=['index','issue','date','algorithm','type','hits','covered_count','random_baseline'])
     windows = {
         '最近500期': (max(300, len(df)-500), len(df)),
         '最近1000期': (max(300, len(df)-1000), len(df)),
@@ -109,17 +121,19 @@ def run_backtest(df):
             for name,g in sub.groupby('algorithm', sort=False):
                 x=g.hits.to_numpy(dtype=float)
                 rows.append({'窗口':w,'类别':typ,'算法':name,'测试期数':len(x),
-                             '平均命中':float(x.mean()) if len(x) else 0.0,
-                             '至少命中1个比例':float((x>=1).mean()) if len(x) and typ=='红球' else (float(x.mean()) if len(x) else 0.0),
-                             '命中3个及以上比例':float((x>=3).mean()) if len(x) and typ=='红球' else np.nan,
-                             '随机理论均值/率':(1*6/33 if typ=='红球' else 6/16)})
+                             '平均命中':float(x.mean()),
+                             '至少命中1个比例':float((x>=1).mean()),
+                             '命中3个及以上比例':float((x>=3).mean()) if typ=='红球' else np.nan,
+                             '命中6个比例':float((x==6).mean()) if typ=='红球' else np.nan,
+                             '平均覆盖号码数':float(g.covered_count.mean()),
+                             '随机理论均值/率':float(g.random_baseline.mean())})
     return pred, pd.DataFrame(rows)
 
 def create_outputs(df, out_dir):
     out=Path(out_dir); out.mkdir(parents=True,exist_ok=True)
     preds=predict_five(df)
     last=df.iloc[-1]
-    latest={'version':'SSQ-FIVE-ALGORITHM-V2.0','based_on_issue':str(last.issue),
+    latest={'version':MODEL_VERSION,'based_on_issue':str(last.issue),
             'based_on_date':str(last.draw_date.date()),'target_issue':'下一期',
             'algorithms':{k:{'red':[f'{x:02d}' for x in v['red']], 'blue':[f'{x:02d}' for x in v['blue']]} for k,v in preds.items()},
             'note':'每组独立计算；红球与蓝球分开；统计候选不代表实际中奖概率。'}
