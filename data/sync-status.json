@@ -1,12 +1,12 @@
 {
-  "checked_at_utc": "2026-12-23T02:56:46.578714+00:00",
+  "checked_at_utc": "2026-12-24T14:56:32.729948+00:00",
   "primary_source": "上海福彩",
   "secondary_source": "新浪彩票",
-  "primary_latest_issue": "2026147",
-  "secondary_latest_issue": "2026147",
+  "primary_latest_issue": "2026148",
+  "secondary_latest_issue": "2026148",
   "common_verified_issues": 20,
   "new_records_added": 1,
-  "total_records": 3544,
+  "total_records": 3545,
   "status": "ok",
   "note": "仅在两个来源期号、日期、6个红球和蓝球全部一致时追加；旧记录不自动覆盖。"
 }
