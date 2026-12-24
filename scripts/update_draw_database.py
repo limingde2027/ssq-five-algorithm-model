@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Incrementally synchronize SSQ draws from Shanghai Welfare Lottery + Sina cross-check."""
 from __future__ import annotations
-import csv, json, re, sqlite3, sys
+import csv, json, re, sqlite3, sys, time, urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -12,11 +12,16 @@ CSV_PATH = ROOT / "data" / "ssq-history.csv"
 DB_PATH = ROOT / "data" / "ssq-history.sqlite"
 STATUS_PATH = ROOT / "data" / "sync-status.json"
 SHANGHAI_URL = "https://www.swlc.net.cn/lottery/ssq.html?limit=100&view=previous"
+# The official archive may be CDN-cached after a draw; cache-bust each run without changing the source.
+CACHE_BUST = True
 SINA_URL = "https://lotto.sina.cn/open/openReview.d.html?lottId=614"
 UA = "Mozilla/5.0 (compatible; SSQHistorySync/1.0)"
 
 def fetch(url: str) -> str:
-    req = Request(url, headers={"User-Agent": UA, "Accept-Language": "zh-CN,zh;q=0.9"})
+    if CACHE_BUST:
+        joiner = "&" if "?" in url else "?"
+        url = f"{url}{joiner}_sync={int(time.time())}"
+    req = Request(url, headers={"User-Agent": UA, "Accept-Language": "zh-CN,zh;q=0.9", "Cache-Control": "no-cache", "Pragma": "no-cache"})
     with urlopen(req, timeout=25) as response:
         raw = response.read()
         charset = response.headers.get_content_charset() or "utf-8"
@@ -133,8 +138,10 @@ def main():
         raise RuntimeError("两个来源的数据均未能一致核验，数据库未修改")
     # Require the newest Shanghai record to be confirmed by Sina before adding it.
     newest_sh=max(sh)
+    newest_si=max(si)
     if newest_sh not in verified:
-        raise RuntimeError(f"上海福彩最新期 {newest_sh} 尚未得到新浪彩票一致确认；暂不写入")
+        # Do not write Sina-only results. This is a normal publication lag, not a parser success.
+        raise RuntimeError(f"双源未同步：上海福彩最新期 {newest_sh}，新浪彩票最新期 {newest_si}；暂不写入任何新记录")
     merged=dict(existing)
     added=0
     for issue,rec in verified.items():
