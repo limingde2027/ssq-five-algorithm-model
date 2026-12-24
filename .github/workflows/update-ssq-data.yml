@@ -5,6 +5,9 @@ on:
   schedule:
     # After the regular Tue/Thu/Sun draw time (China time = UTC+8).
     - cron: "45 13 * * 2,4,0"
+    # Retry 30 and 90 minutes later for official-site publication/CDN lag.
+    - cron: "15 14 * * 2,4,0"
+    - cron: "15 15 * * 2,4,0"
     # A next-day retry in case the result is published late.
     - cron: "15 2 * * 1,3,5"
 
