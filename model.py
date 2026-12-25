@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 RED_COLS = [f'red_{i:02d}' for i in range(1, 7)]
-MODEL_VERSION = 'SSQ-FIVE-ALGORITHM-V2.1'
+MODEL_VERSION = 'SSQ-FIVE-ALGORITHM-V2.2-RESEARCH'
 RED_PICK_COUNT = 6
 BLUE_PICK_COUNT = 1
 PORTFOLIO_NAME = '五组合并（去重）'
@@ -62,7 +62,10 @@ def score_all(history, red=True):
         'G1_近30期频率': f30,
         'G2_近100期频率': f100,
         'G3_近300期频率': f300,
-        'G4_三窗口等权排名': -np.mean([rank30, rank100, rank300], axis=0),
+        # V2.2 research change: keep G4 red ranking, but use a 60-draw
+        # blue frequency score. Rolling tests showed a small, consistent
+        # improvement in blue hit rate; this branch is not production.
+        'G4_三窗口等权排名': f60 if not red else -np.mean([rank30, rank100, rank300], axis=0),
         'G5_多窗口稳定性': stable,
     }
 
