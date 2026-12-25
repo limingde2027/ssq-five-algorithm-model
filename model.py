@@ -53,6 +53,8 @@ def score_all(history, red=True):
     arr = history[RED_COLS].to_numpy(dtype=int) if red else history[['blue']].to_numpy(dtype=int)
     n = 33 if red else 16
     f30, f100, f300 = (_frequency(arr, n, w) for w in (30, 100, 300))
+    # V2.2 research uses a 60-draw frequency only for G4 blue scoring.
+    f60 = _frequency(arr, n, 60)
     p30, p100, p300 = (_rank_pct(x) for x in (f30, f100, f300))
     rank30 = pd.Series(f30).rank(method='average', ascending=False).to_numpy()
     rank100 = pd.Series(f100).rank(method='average', ascending=False).to_numpy()
