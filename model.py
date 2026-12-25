@@ -4,16 +4,16 @@ import numpy as np
 import pandas as pd
 
 RED_COLS = [f'red_{i:02d}' for i in range(1, 7)]
-MODEL_VERSION = 'SSQ-FIVE-ALGORITHM-V2.2-RESEARCH'
+MODEL_VERSION = 'SSQ-FIVE-ALGORITHM-V2.3-RESEARCH'
 RED_PICK_COUNT = 6
 BLUE_PICK_COUNT = 1
 PORTFOLIO_NAME = '五组合并（去重）'
 ALGORITHMS = {
     'G1_近30期频率': '只看最近30期出现频率',
-    'G2_近100期频率': '只看最近100期出现频率',
+    'G2_近100期频率': '红球近100期频率；蓝球30期指数衰减',
     'G3_近300期频率': '只看最近300期出现频率',
     'G4_三窗口等权排名': '近30/100/300期排名等权融合',
-    'G5_多窗口稳定性': '综合三个窗口排名，并惩罚窗口间波动',
+    'G5_多窗口稳定性': '红球多窗口稳定性；蓝球近100期频率',
 }
 
 def load_data(path_or_buffer):
@@ -53,8 +53,12 @@ def score_all(history, red=True):
     arr = history[RED_COLS].to_numpy(dtype=int) if red else history[['blue']].to_numpy(dtype=int)
     n = 33 if red else 16
     f30, f100, f300 = (_frequency(arr, n, w) for w in (30, 100, 300))
-    # V2.2 research uses a 60-draw frequency only for G4 blue scoring.
+    # V2.2/V2.3 research blue-window candidates.
     f60 = _frequency(arr, n, 60)
+    # Exponential decay with a 30-draw half-life; recent draws receive more weight.
+    decay = np.exp(-np.log(2) * np.arange(len(history)-1, -1, -1) / 30.0)
+    exp30 = np.bincount(arr.ravel(), weights=np.repeat(decay, arr.shape[1] if red else 1), minlength=n+1)[1:]
+    exp30 = exp30 / exp30.sum() if exp30.sum() else exp30
     p30, p100, p300 = (_rank_pct(x) for x in (f30, f100, f300))
     rank30 = pd.Series(f30).rank(method='average', ascending=False).to_numpy()
     rank100 = pd.Series(f100).rank(method='average', ascending=False).to_numpy()
@@ -62,13 +66,12 @@ def score_all(history, red=True):
     stable = np.mean([p30, p100, p300], axis=0) - 0.15*np.std([p30, p100, p300], axis=0)
     return {
         'G1_近30期频率': f30,
-        'G2_近100期频率': f100,
+        # V2.3 blue-only research changes: G2 uses exp30 and G5 uses f100.
+        'G2_近100期频率': exp30 if not red else f100,
         'G3_近300期频率': f300,
-        # V2.2 research change: keep G4 red ranking, but use a 60-draw
-        # blue frequency score. Rolling tests showed a small, consistent
-        # improvement in blue hit rate; this branch is not production.
+        # Keep G4 red ranking, but use a 60-draw blue frequency score.
         'G4_三窗口等权排名': f60 if not red else -np.mean([rank30, rank100, rank300], axis=0),
-        'G5_多窗口稳定性': stable,
+        'G5_多窗口稳定性': f100 if not red else stable,
     }
 
 def select(scores, k):
