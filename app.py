@@ -10,8 +10,8 @@ ROOT=Path(__file__).parent
 DATA=ROOT/'data'/'ssq-history.csv'
 DB=ROOT/'data'/'ssq-history.sqlite'
 STATUS=ROOT/'data'/'sync-status.json'
-st.set_page_config(page_title='双色球五算法独立模型 V2.2研究版',page_icon='🎯',layout='wide')
-st.title('🎯 双色球五算法独立模型 V2.2研究版')
+st.set_page_config(page_title='双色球五算法独立模型 V2.3蓝球优化版',page_icon='🎯',layout='wide')
+st.title('🎯 双色球五算法独立模型 V2.3蓝球优化版')
 st.caption('红球每组6码 · 蓝球每组1码 · 五种算法独立预测 · 独立滚动回测')
 
 @st.cache_data(show_spinner=False)
@@ -135,4 +135,4 @@ with t4:
     st.dataframe(df.tail(30).sort_values('draw_date',ascending=False),hide_index=True,use_container_width=True)
     st.download_button('下载当前历史CSV',df.to_csv(index=False).encode('utf-8-sig'),file_name='ssq-history.csv')
 st.divider()
-st.caption('SSQ 五算法独立模型 V2.2研究版 · 统计研究用途，不提供中奖保证。')
+st.caption('SSQ 五算法独立模型 V2.3蓝球优化版 · 统计研究用途，不提供中奖保证。')
